@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:allergy_guard/main.dart';
-import 'package:allergy_guard/providers/menu_scan_provider.dart';
 
 void main() {
   testWidgets('App should start and display AllergyGuard title',
@@ -17,9 +16,8 @@ void main() {
   testWidgets('HomeScreen should display main UI elements',
       (WidgetTester tester) async {
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => MenuScanProvider(),
-        child: const MaterialApp(home: MyApp()),
+      const ProviderScope(
+        child: MaterialApp(home: MyApp()),
       ),
     );
 
@@ -34,9 +32,8 @@ void main() {
   testWidgets('HomeScreen should show warning when no allergies are set',
       (WidgetTester tester) async {
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => MenuScanProvider(),
-        child: const MaterialApp(home: MyApp()),
+      const ProviderScope(
+        child: MaterialApp(home: MyApp()),
       ),
     );
 

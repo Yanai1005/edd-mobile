@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/menu_scan_provider.dart';
 import 'allergy_settings_screen.dart';
 import 'scan_result_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = ref.watch(menuScanProvider.notifier);
+    final state = ref.watch(menuScanProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('AllergyGuard'),
@@ -27,9 +29,9 @@ class HomeScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Consumer<MenuScanProvider>(
-        builder: (context, provider, child) {
-          if (provider.isLoading) {
+      body: Builder(
+        builder: (context) {
+          if (state.isLoading) {
             return const Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -69,7 +71,7 @@ class HomeScreen extends StatelessWidget {
                       style: TextStyle(fontSize: 16),
                     ),
                     const SizedBox(height: 48),
-                    if (provider.userAllergies.isEmpty)
+                    if (state.userAllergies.isEmpty)
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -101,7 +103,7 @@ class HomeScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                    if (provider.userAllergies.isNotEmpty) ...[
+                    if (state.userAllergies.isNotEmpty) ...[
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -123,7 +125,7 @@ class HomeScreen extends StatelessWidget {
                             const SizedBox(height: 8),
                             Wrap(
                               spacing: 8,
-                              children: provider.userAllergies
+                              children: state.userAllergies
                                   .map((allergy) => Chip(
                                         label: Text(allergy),
                                         backgroundColor: Colors.white,
@@ -138,7 +140,7 @@ class HomeScreen extends StatelessWidget {
                         onPressed: () async {
                           await provider.takePicture();
                           if (context.mounted &&
-                              provider.menuItems.isNotEmpty) {
+                              state.menuItems.isNotEmpty) {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -166,7 +168,7 @@ class HomeScreen extends StatelessWidget {
                         onPressed: () async {
                           await provider.pickFromGallery();
                           if (context.mounted &&
-                              provider.menuItems.isNotEmpty) {
+                              state.menuItems.isNotEmpty) {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -185,7 +187,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (provider.errorMessage != null) ...[
+                    if (state.errorMessage != null) ...[
                       const SizedBox(height: 16),
                       Container(
                         padding: const EdgeInsets.all(12),
@@ -199,7 +201,7 @@ class HomeScreen extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                provider.errorMessage!,
+                                state.errorMessage!,
                                 style: const TextStyle(color: Colors.red),
                               ),
                             ),

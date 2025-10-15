@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/menu_scan_provider.dart';
 import '../models/menu_item.dart';
 import '../widgets/translated_image_overlay.dart';
 
-class ScanResultScreen extends StatefulWidget {
+class ScanResultScreen extends ConsumerStatefulWidget {
   const ScanResultScreen({super.key});
 
   @override
-  State<ScanResultScreen> createState() => _ScanResultScreenState();
+  ConsumerState<ScanResultScreen> createState() => _ScanResultScreenState();
 }
 
-class _ScanResultScreenState extends State<ScanResultScreen> {
+class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
   bool _showOriginal = false;
 
   @override
   Widget build(BuildContext context) {
+    final provider = ref.watch(menuScanProvider.notifier);
+    final state = ref.watch(menuScanProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('スキャン結果'),
@@ -34,28 +36,27 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              final provider = context.read<MenuScanProvider>();
               provider.clearScan();
               Navigator.pop(context);
             },
           ),
         ],
       ),
-      body: Consumer<MenuScanProvider>(
-        builder: (context, provider, child) {
-          if (provider.scannedImage == null) {
+      body: Builder(
+        builder: (context) {
+          if (state.scannedImage == null) {
             return const Center(
               child: Text('画像がありません'),
             );
           }
 
-          return _buildOverlayView(provider);
+          return _buildOverlayView(state);
         },
       ),
     );
   }
 
-  Widget _buildOverlayView(MenuScanProvider provider) {
+  Widget _buildOverlayView(MenuScanState state) {
     return SingleChildScrollView(
       child: Column(
         children: [
@@ -84,7 +85,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
           ),
 
           // 警告サマリー
-          if (provider.textBlocks.any((block) => block.isWarning))
+          if (state.textBlocks.any((block) => block.isWarning))
             Container(
               padding: const EdgeInsets.all(16),
               color: Colors.red.shade100,
@@ -126,14 +127,14 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: TranslatedImageOverlay(
-              imageFile: provider.scannedImage!,
-              textBlocks: provider.textBlocks,
+              imageFile: state.scannedImage!,
+              textBlocks: state.textBlocks,
               showOriginal: _showOriginal,
             ),
           ),
 
           // 料理リスト
-          if (provider.menuItems.isNotEmpty) ...[
+          if (state.menuItems.isNotEmpty) ...[
             const Divider(thickness: 2),
             Padding(
               padding: const EdgeInsets.all(16),
@@ -153,7 +154,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                       ),
                       const Spacer(),
                       Text(
-                        '${provider.menuItems.length}件',
+                        '${state.menuItems.length}件',
                         style: TextStyle(
                           fontSize: 14,
                           color: Colors.grey.shade600,
@@ -170,11 +171,11 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  ...provider.menuItems.map((item) => _buildMenuItem(item)),
+                  ...state.menuItems.map((item) => _buildMenuItem(item)),
                 ],
               ),
             ),
-          ] else if (provider.textBlocks.isNotEmpty) ...[
+          ] else if (state.textBlocks.isNotEmpty) ...[
             const Divider(thickness: 2),
             Padding(
               padding: const EdgeInsets.all(16),

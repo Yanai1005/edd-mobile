@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/menu_item.dart';
 import '../models/text_block.dart';
 import '../services/camera_service.dart';
@@ -7,111 +8,130 @@ import '../services/ocr_service.dart';
 import '../services/translation_service.dart';
 import '../services/allergy_service.dart';
 
-class MenuScanProvider with ChangeNotifier {
+class MenuScanState {
+  final File? scannedImage;
+  final String recognizedText;
+  final List<MenuItem> menuItems;
+  final List<TextBlock> textBlocks;
+  final List<String> userAllergies;
+  final bool isLoading;
+  final String? errorMessage;
+
+  const MenuScanState({
+    this.scannedImage,
+    this.recognizedText = '',
+    this.menuItems = const [],
+    this.textBlocks = const [],
+    this.userAllergies = const [],
+    this.isLoading = false,
+    this.errorMessage,
+  });
+
+  MenuScanState copyWith({
+    File? scannedImage,
+    String? recognizedText,
+    List<MenuItem>? menuItems,
+    List<TextBlock>? textBlocks,
+    List<String>? userAllergies,
+    bool? isLoading,
+    String? errorMessage,
+  }) {
+    return MenuScanState(
+      scannedImage: scannedImage ?? this.scannedImage,
+      recognizedText: recognizedText ?? this.recognizedText,
+      menuItems: menuItems ?? this.menuItems,
+      textBlocks: textBlocks ?? this.textBlocks,
+      userAllergies: userAllergies ?? this.userAllergies,
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: errorMessage ?? this.errorMessage,
+    );
+  }
+}
+
+class MenuScanNotifier extends StateNotifier<MenuScanState> {
   final CameraService _cameraService = CameraService();
   final OcrService _ocrService = OcrService();
   final TranslationService _translationService = TranslationService();
   final AllergyService _allergyService = AllergyService();
 
-  File? _scannedImage;
-  String _recognizedText = '';
-  List<MenuItem> _menuItems = [];
-  List<TextBlock> _textBlocks = [];
-  List<String> _userAllergies = [];
-  bool _isLoading = false;
-  String? _errorMessage;
-
-  File? get scannedImage => _scannedImage;
-  String get recognizedText => _recognizedText;
-  List<MenuItem> get menuItems => _menuItems;
-  List<TextBlock> get textBlocks => _textBlocks;
-  List<String> get userAllergies => _userAllergies;
-  bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
-
-  MenuScanProvider() {
+  MenuScanNotifier() : super(const MenuScanState()) {
     _loadUserAllergies();
   }
 
   // ユーザーのアレルギー情報を読み込み
   Future<void> _loadUserAllergies() async {
-    _userAllergies = await _allergyService.loadUserAllergies();
-    notifyListeners();
+    final allergies = await _allergyService.loadUserAllergies();
+    state = state.copyWith(userAllergies: allergies);
   }
 
   // ユーザーのアレルギー情報を更新
   Future<void> updateUserAllergies(List<String> allergies) async {
-    _userAllergies = allergies;
+    state = state.copyWith(userAllergies: allergies);
     await _allergyService.saveUserAllergies(allergies);
 
     // 既存のメニューアイテムを再チェック
-    if (_menuItems.isNotEmpty) {
+    if (state.menuItems.isNotEmpty) {
       _recheckMenuItems();
     }
-
-    notifyListeners();
   }
 
   // カメラで撮影
   Future<void> takePicture() async {
     try {
-      _setLoading(true);
-      _clearError();
+      state = state.copyWith(isLoading: true, errorMessage: null);
 
       final image = await _cameraService.takePicture();
       if (image != null) {
-        _scannedImage = image;
+        state = state.copyWith(scannedImage: image);
         await _processImage();
       }
     } catch (e) {
-      _setError('撮影に失敗しました: $e');
+      state = state.copyWith(errorMessage: '撮影に失敗しました: $e');
     } finally {
-      _setLoading(false);
+      state = state.copyWith(isLoading: false);
     }
   }
 
   // ギャラリーから選択
   Future<void> pickFromGallery() async {
     try {
-      _setLoading(true);
-      _clearError();
+      state = state.copyWith(isLoading: true, errorMessage: null);
 
       final image = await _cameraService.pickFromGallery();
       if (image != null) {
-        _scannedImage = image;
+        state = state.copyWith(scannedImage: image);
         await _processImage();
       }
     } catch (e) {
-      _setError('画像の選択に失敗しました: $e');
+      state = state.copyWith(errorMessage: '画像の選択に失敗しました: $e');
     } finally {
-      _setLoading(false);
+      state = state.copyWith(isLoading: false);
     }
   }
 
   // 画像を処理（OCR → 翻訳 → アレルギーチェック）
   Future<void> _processImage() async {
-    if (_scannedImage == null) return;
+    if (state.scannedImage == null) return;
 
     try {
-      _setLoading(true);
-      _clearError();
+      state = state.copyWith(isLoading: true, errorMessage: null);
 
       // 1. OCRでテキストと位置情報を認識
-      _textBlocks = await _ocrService.recognizeTextWithPosition(_scannedImage!);
+      final textBlocks = await _ocrService.recognizeTextWithPosition(state.scannedImage!);
 
-      if (_textBlocks.isEmpty) {
-        _setError('テキストを認識できませんでした');
+      if (textBlocks.isEmpty) {
+        state = state.copyWith(errorMessage: 'テキストを認識できませんでした');
         return;
       }
 
       // 認識されたテキストを結合
-      _recognizedText = _textBlocks.map((block) => block.text).join('\n');
+      final recognizedText = textBlocks.map((block) => block.text).join('\n');
 
       // 2. 各テキストブロックを翻訳してアレルギーチェック
       final updatedBlocks = <TextBlock>[];
-      _menuItems = [];
+      final menuItems = <MenuItem>[];
 
-      for (final block in _textBlocks) {
+      for (final block in textBlocks) {
         // 翻訳（失敗時は元のテキストを使用）
         String translated;
         try {
@@ -130,7 +150,7 @@ class MenuScanProvider with ChangeNotifier {
         final detectedAllergens = _allergyService.detectAllergensComprehensive(
           block.text,
           translated,
-          _userAllergies,
+          state.userAllergies,
         );
 
         // TextBlockを更新
@@ -143,7 +163,7 @@ class MenuScanProvider with ChangeNotifier {
 
         // MenuItemも作成（料理名と思われるもののみ）
         if (_isLikelyMenuItem(block.text, translated)) {
-          _menuItems.add(
+          menuItems.add(
             MenuItem(
               originalText: block.text,
               translatedText: translated,
@@ -154,12 +174,15 @@ class MenuScanProvider with ChangeNotifier {
         }
       }
 
-      _textBlocks = updatedBlocks;
-      notifyListeners();
+      state = state.copyWith(
+        textBlocks: updatedBlocks,
+        menuItems: menuItems,
+        recognizedText: recognizedText,
+      );
     } catch (e) {
-      _setError('画像の処理に失敗しました: $e');
+      state = state.copyWith(errorMessage: '画像の処理に失敗しました: $e');
     } finally {
-      _setLoading(false);
+      state = state.copyWith(isLoading: false);
     }
   }
 
@@ -168,10 +191,10 @@ class MenuScanProvider with ChangeNotifier {
     final updatedItems = <MenuItem>[];
     final updatedBlocks = <TextBlock>[];
 
-    for (final item in _menuItems) {
+    for (final item in state.menuItems) {
       final detectedAllergens = _allergyService.detectAllergens(
         item.originalText,
-        _userAllergies,
+        state.userAllergies,
       );
 
       updatedItems.add(
@@ -185,10 +208,10 @@ class MenuScanProvider with ChangeNotifier {
     }
 
     // TextBlocksも更新
-    for (final block in _textBlocks) {
+    for (final block in state.textBlocks) {
       final detectedAllergens = _allergyService.detectAllergens(
         block.text,
-        _userAllergies,
+        state.userAllergies,
       );
 
       updatedBlocks.add(
@@ -199,8 +222,10 @@ class MenuScanProvider with ChangeNotifier {
       );
     }
 
-    _menuItems = updatedItems;
-    _textBlocks = updatedBlocks;
+    state = state.copyWith(
+      menuItems: updatedItems,
+      textBlocks: updatedBlocks,
+    );
   }
 
   // テキストが料理名らしいかどうかを判定
@@ -289,26 +314,13 @@ class MenuScanProvider with ChangeNotifier {
 
   // スキャン結果をクリア
   void clearScan() {
-    _scannedImage = null;
-    _recognizedText = '';
-    _menuItems = [];
-    _textBlocks = [];
-    _clearError();
-    notifyListeners();
-  }
-
-  void _setLoading(bool value) {
-    _isLoading = value;
-    notifyListeners();
-  }
-
-  void _setError(String message) {
-    _errorMessage = message;
-    notifyListeners();
-  }
-
-  void _clearError() {
-    _errorMessage = null;
+    state = state.copyWith(
+      scannedImage: null,
+      recognizedText: '',
+      menuItems: [],
+      textBlocks: [],
+      errorMessage: null,
+    );
   }
 
   @override
@@ -317,3 +329,8 @@ class MenuScanProvider with ChangeNotifier {
     super.dispose();
   }
 }
+
+// Provider定義
+final menuScanProvider = StateNotifierProvider<MenuScanNotifier, MenuScanState>((ref) {
+  return MenuScanNotifier();
+});

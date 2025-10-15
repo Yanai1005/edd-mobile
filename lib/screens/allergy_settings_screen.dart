@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/menu_scan_provider.dart';
 import '../services/allergy_service.dart';
 
-class AllergySettingsScreen extends StatefulWidget {
+class AllergySettingsScreen extends ConsumerStatefulWidget {
   const AllergySettingsScreen({super.key});
 
   @override
-  State<AllergySettingsScreen> createState() => _AllergySettingsScreenState();
+  ConsumerState<AllergySettingsScreen> createState() => _AllergySettingsScreenState();
 }
 
-class _AllergySettingsScreenState extends State<AllergySettingsScreen> {
+class _AllergySettingsScreenState extends ConsumerState<AllergySettingsScreen> {
   final List<String> _selectedAllergies = [];
 
   @override
   void initState() {
     super.initState();
-    final provider = context.read<MenuScanProvider>();
-    _selectedAllergies.addAll(provider.userAllergies);
+    final state = ref.read(menuScanProvider);
+    _selectedAllergies.addAll(state.userAllergies);
   }
 
   @override
@@ -31,7 +31,7 @@ class _AllergySettingsScreenState extends State<AllergySettingsScreen> {
         actions: [
           TextButton(
             onPressed: () async {
-              final provider = context.read<MenuScanProvider>();
+              final provider = ref.read(menuScanProvider.notifier);
               await provider.updateUserAllergies(_selectedAllergies);
               if (context.mounted) {
                 Navigator.pop(context);
