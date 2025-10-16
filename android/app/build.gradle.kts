@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("kotlin-android")
+    id("org.jetbrains.kotlin.plugin.serialization")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -24,10 +25,15 @@ android {
         applicationId = "com.github.yanai1005.allergy_guard"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = 22 // MLC LLM requires API level 22+
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        
+        // NDK ABI filters for MLC LLM - only arm64-v8a has native libraries
+        ndk {
+            abiFilters.addAll(listOf("arm64-v8a"))
+        }
     }
 
     buildTypes {
@@ -41,4 +47,19 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // MLC LLM mlc4j module (provides both MLCEngine and tvm4j)
+    implementation(project(":mlc4j"))
+    
+    // Kotlin Coroutines
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    
+    // Kotlin Serialization for MLC LLM (required)
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.5.1")
+    
+    // AndroidX dependencies for MLC LLM (required)
+    implementation("androidx.core:core-ktx:1.12.0")
+    implementation("androidx.appcompat:appcompat:1.6.1")
 }

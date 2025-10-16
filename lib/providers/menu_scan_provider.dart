@@ -116,8 +116,17 @@ class MenuScanNotifier extends StateNotifier<MenuScanState> {
     try {
       state = state.copyWith(isLoading: true, errorMessage: null);
 
+      // ローカルLLM設定を読み込み
+      final useLlm = await _allergyService.loadUseLlmSetting();
+      
+      // LLMを使用する場合は初期化
+      if (useLlm && !_allergyService.llmService.isModelLoaded) {
+        await _allergyService.initializeLlm();
+      }
+
       // 1. OCRでテキストと位置情報を認識
-      final textBlocks = await _ocrService.recognizeTextWithPosition(state.scannedImage!);
+      final textBlocks =
+          await _ocrService.recognizeTextWithPosition(state.scannedImage!);
 
       if (textBlocks.isEmpty) {
         state = state.copyWith(errorMessage: 'テキストを認識できませんでした');
@@ -146,11 +155,12 @@ class MenuScanNotifier extends StateNotifier<MenuScanState> {
           debugPrint('翻訳エラー: $e');
         }
 
-        // アレルギーチェック（総合的な検出）
-        final detectedAllergens = _allergyService.detectAllergensComprehensive(
+        // アレルギーチェック（総合的な検出、LLMを使用）
+        final detectedAllergens = await _allergyService.detectAllergensComprehensive(
           block.text,
           translated,
           state.userAllergies,
+          useLlm: useLlm,
         );
 
         // TextBlockを更新
@@ -331,6 +341,7 @@ class MenuScanNotifier extends StateNotifier<MenuScanState> {
 }
 
 // Provider定義
-final menuScanProvider = StateNotifierProvider<MenuScanNotifier, MenuScanState>((ref) {
+final menuScanProvider =
+    StateNotifierProvider<MenuScanNotifier, MenuScanState>((ref) {
   return MenuScanNotifier();
 });

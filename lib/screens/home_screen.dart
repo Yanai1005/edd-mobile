@@ -139,8 +139,7 @@ class HomeScreen extends ConsumerWidget {
                       ElevatedButton.icon(
                         onPressed: () async {
                           await provider.takePicture();
-                          if (context.mounted &&
-                              state.menuItems.isNotEmpty) {
+                          if (context.mounted && state.menuItems.isNotEmpty) {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -167,8 +166,7 @@ class HomeScreen extends ConsumerWidget {
                       OutlinedButton.icon(
                         onPressed: () async {
                           await provider.pickFromGallery();
-                          if (context.mounted &&
-                              state.menuItems.isNotEmpty) {
+                          if (context.mounted && state.menuItems.isNotEmpty) {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
