@@ -95,6 +95,24 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "generateDishDescription" -> {
+                    val dishName = call.argument<String>("dishName")
+                    val language = call.argument<String>("language") ?: "japanese"
+                    
+                    if (dishName == null) {
+                        result.error("INVALID_ARGUMENT", "Dish name is required", null)
+                        return@setMethodCallHandler
+                    }
+                    
+                    coroutineScope.launch {
+                        try {
+                            val response = mlcLlmHelper?.generateDishDescription(dishName, language)
+                            result.success(response)
+                        } catch (e: Exception) {
+                            result.error("DESCRIPTION_ERROR", e.message, null)
+                        }
+                    }
+                }
                 "isModelDownloaded" -> {
                     coroutineScope.launch {
                         try {
