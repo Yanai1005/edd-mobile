@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/menu_scan_provider.dart';
+import '../widgets/processing_progress_dialog.dart';
 import 'allergy_settings_screen.dart';
 import 'scan_result_screen.dart';
 
@@ -32,14 +33,15 @@ class HomeScreen extends ConsumerWidget {
       body: Builder(
         builder: (context) {
           if (state.isLoading) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('処理中...'),
-                ],
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32.0),
+                child: ProcessingProgressIndicator(
+                  progress: state.progress,
+                  message: state.progressMessage.isNotEmpty 
+                    ? state.progressMessage 
+                    : '処理中...',
+                ),
               ),
             );
           }
@@ -139,13 +141,27 @@ class HomeScreen extends ConsumerWidget {
                       ElevatedButton.icon(
                         onPressed: () async {
                           await provider.takePicture();
-                          if (context.mounted && state.menuItems.isNotEmpty) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const ScanResultScreen(),
-                              ),
-                            );
+                          if (context.mounted) {
+                            // スキャン後の状態を再取得
+                            final newState = ref.read(menuScanProvider);
+                            if (newState.menuItems.isNotEmpty || newState.textBlocks.isNotEmpty) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const ScanResultScreen(),
+                                ),
+                              );
+                            } else if (newState.errorMessage == null) {
+                              // エラーがない場合でも何かしらのデータがある場合は遷移
+                              if (newState.scannedImage != null) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const ScanResultScreen(),
+                                  ),
+                                );
+                              }
+                            }
                           }
                         },
                         icon: const Icon(Icons.camera_alt, size: 28),
@@ -166,13 +182,27 @@ class HomeScreen extends ConsumerWidget {
                       OutlinedButton.icon(
                         onPressed: () async {
                           await provider.pickFromGallery();
-                          if (context.mounted && state.menuItems.isNotEmpty) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const ScanResultScreen(),
-                              ),
-                            );
+                          if (context.mounted) {
+                            // スキャン後の状態を再取得
+                            final newState = ref.read(menuScanProvider);
+                            if (newState.menuItems.isNotEmpty || newState.textBlocks.isNotEmpty) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const ScanResultScreen(),
+                                ),
+                              );
+                            } else if (newState.errorMessage == null) {
+                              // エラーがない場合でも何かしらのデータがある場合は遷移
+                              if (newState.scannedImage != null) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const ScanResultScreen(),
+                                  ),
+                                );
+                              }
+                            }
                           }
                         },
                         icon: const Icon(Icons.photo_library),

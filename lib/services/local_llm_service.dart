@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/services.dart';
 
 /// ローカルLLMを使用したアレルギー判定サービス
@@ -155,57 +156,102 @@ class LocalLlmService {
     List<String> userAllergies,
   ) {
     final detected = <String>[];
-    final lowerResponse = response.toLowerCase();
     
-    // 「なし」や「含まれていない」などの否定的な回答をチェック
-    if (lowerResponse.contains('なし') ||
-        lowerResponse.contains('含まれていない') ||
-        lowerResponse.contains('該当なし') ||
-        lowerResponse.contains('none')) {
+    try {
+      // JSONレスポンスの場合
+      if (response.trim().startsWith('{')) {
+        try {
+          final jsonResponse = json.decode(response) as Map<String, dynamic>;
+          
+          // contains_allergenフィールドをチェック
+          final containsAllergen = jsonResponse['contains_allergen'] as bool? ?? false;
+          
+          if (!containsAllergen) {
+            print('LLM判定: アレルギー物質は含まれていません');
+            return [];
+          }
+          
+          // contains_allergenがtrueの場合、全てのユーザーアレルギーを返す
+          // （JSONには具体的にどのアレルギーかは書かれていないため）
+          print('LLM判定: アレルギー物質が含まれている可能性があります');
+          return userAllergies;
+        } catch (e) {
+          print('JSON parsing failed: $e');
+          // JSON パースに失敗した場合は従来のテキストベース処理にフォールバック
+        }
+      }
+      
+      final lowerResponse = response.toLowerCase();
+      
+      // 「なし」や「含まれていない」などの否定的な回答をチェック
+      if (lowerResponse.contains('なし') ||
+          lowerResponse.contains('含まれていない') ||
+          lowerResponse.contains('該当なし') ||
+          lowerResponse.contains('none') ||
+          lowerResponse.contains('safe') ||
+          lowerResponse.contains('appears safe')) {
+        return [];
+      }
+      
+      // ユーザーのアレルギーリストの中で、レスポンスに含まれているものを抽出
+      for (final allergy in userAllergies) {
+        if (response.contains(allergy)) {
+          detected.add(allergy);
+        }
+      }
+      
+      return detected;
+    } catch (e) {
+      print('Error parsing LLM response: $e');
       return [];
     }
-    
-    // ユーザーのアレルギーリストの中で、レスポンスに含まれているものを抽出
-    for (final allergy in userAllergies) {
-      if (response.contains(allergy)) {
-        detected.add(allergy);
-      }
-    }
-    
-    return detected;
   }
   
-  /// 料理の詳細説明を生成（オプション機能）
+  /// 料理の詳細説明を生成（ONNX AI使用）
   /// 
   /// [dishName] 料理名
   /// [language] 説明する言語（デフォルト: 日本語）
-  /// Returns: 料理の説明文
+  /// Returns: 料理の説明文のJSON
   Future<String> generateDishDescription({
     required String dishName,
     String language = '日本語',
   }) async {
-    if (!_isModelLoaded) {
-      return '';
-    }
-    
     try {
-      final prompt = '''
-料理名: $dishName
-
-この料理について、一般的な材料や調理方法を$languageで簡潔に説明してください。
-''';
+      print('Generating description for: $dishName in $language');
       
-      final response = await platform.invokeMethod('generate', {
-        'prompt': prompt,
-        'maxTokens': 300,
-        'temperature': 0.7,
+      // Android側の実装を呼び出し
+      final response = await platform.invokeMethod('generateDishDescription', {
+        'dishName': dishName,
+        'language': language.toLowerCase() == '英語' ? 'english' : 'japanese',
       });
       
-      return response ?? '';
+      print('Description response: $response');
+      return response ?? _getFallbackDescription(dishName, language);
     } on PlatformException catch (e) {
       print('Failed to generate description: ${e.message}');
-      return '';
+      return _getFallbackDescription(dishName, language);
+    } catch (e) {
+      print('Unexpected error generating description: $e');
+      return _getFallbackDescription(dishName, language);
     }
+  }
+  
+  /// フォールバック用の料理説明を生成
+  String _getFallbackDescription(String dishName, String language) {
+    final description = language.toLowerCase() == '英語' 
+        ? '$dishName is a delicious dish made with fresh ingredients.'
+        : '$dishName は新鮮な食材を使った美味しい料理です。';
+    
+    return '''
+    {
+      "description": "$description",
+      "category": "unknown",
+      "confidence": "fallback",
+      "similarity_score": 0.0,
+      "language": "$language",
+      "generation_method": "dart_fallback"
+    }
+    ''';
   }
   
   /// リソースを解放
