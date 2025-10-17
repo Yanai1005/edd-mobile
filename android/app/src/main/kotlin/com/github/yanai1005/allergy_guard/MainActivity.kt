@@ -1,6 +1,7 @@
 package com.github.yanai1005.allergy_guard
 
 import android.os.Bundle
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -11,6 +12,43 @@ class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.github.yanai1005.allergy_guard/mlc_llm"
     private var mlcLlmHelper: MlcLlmHelper? = null
     private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    
+    companion object {
+        private const val TAG = "MainActivity"
+        private var librariesLoaded = false
+        
+        init {
+            // Load native libraries early
+            try {
+                Log.d(TAG, "═══════════════════════════════════════════════")
+                Log.d(TAG, "Loading native libraries in MainActivity...")
+                Log.d(TAG, "═══════════════════════════════════════════════")
+                
+                System.loadLibrary("c++_shared")
+                Log.d(TAG, "✓ c++_shared loaded")
+                
+                System.loadLibrary("mlc_native_loader")
+                Log.d(TAG, "✓ mlc_native_loader loaded")
+                
+                System.loadLibrary("tvm4j_runtime_packed")
+                Log.d(TAG, "✓ tvm4j_runtime_packed loaded")
+                
+                // Initialize TVM Base class
+                Class.forName("org.apache.tvm.Base")
+                Log.d(TAG, "✓ TVM Base class initialized")
+                
+                System.loadLibrary("qwen2_q4f16_1")
+                Log.d(TAG, "✓ qwen2_q4f16_1 loaded")
+                
+                librariesLoaded = true
+                Log.d(TAG, "═══════════════════════════════════════════════")
+                Log.d(TAG, "✓✓✓ All libraries loaded successfully ✓✓✓")
+                Log.d(TAG, "═══════════════════════════════════════════════")
+            } catch (e: Throwable) {
+                Log.e(TAG, "✗ Failed to load libraries: ${e.message}", e)
+            }
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -60,8 +98,8 @@ class MainActivity : FlutterActivity() {
                 "isModelDownloaded" -> {
                     coroutineScope.launch {
                         try {
-                            val isDownloaded = mlcLlmHelper?.isModelLoaded() ?: false
-                            result.success(isDownloaded)
+                            // Rule-based system is always available
+                            result.success(true)
                         } catch (e: Exception) {
                             result.error("CHECK_ERROR", e.message, null)
                         }
@@ -70,7 +108,7 @@ class MainActivity : FlutterActivity() {
                 "downloadModel" -> {
                     coroutineScope.launch {
                         try {
-                            // MLC LLM uses assets, no download needed
+                            // No download needed for rule-based system
                             result.success(true)
                         } catch (e: Exception) {
                             result.error("DOWNLOAD_ERROR", e.message, null)
@@ -80,7 +118,7 @@ class MainActivity : FlutterActivity() {
                 "dispose" -> {
                     coroutineScope.launch {
                         try {
-                            mlcLlmHelper?.dispose()
+                            mlcLlmHelper?.cleanup()
                             mlcLlmHelper = null
                             result.success(true)
                         } catch (e: Exception) {
@@ -98,7 +136,7 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         coroutineScope.cancel()
         coroutineScope.launch {
-            mlcLlmHelper?.dispose()
+            mlcLlmHelper?.cleanup()
         }
         super.onDestroy()
     }

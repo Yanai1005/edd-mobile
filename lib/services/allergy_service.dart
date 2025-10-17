@@ -8,7 +8,7 @@ class AllergyService {
   static const String _useLlmKey = 'use_local_llm';
   
   // デバッグモード: trueの場合はモックLLMを使用
-  static const bool _useMock = false; // 実際のMLC LLM使用
+  static const bool _useMock = false; // 実際のMLC LLMを使用
   
   late final LocalLlmService _llmService;
   
