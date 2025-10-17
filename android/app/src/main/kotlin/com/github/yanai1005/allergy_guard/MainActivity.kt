@@ -9,8 +9,8 @@ import kotlinx.coroutines.*
 import java.io.File
 
 class MainActivity : FlutterActivity() {
-    private val CHANNEL = "com.github.yanai1005.allergy_guard/mlc_llm"
-    private var mlcLlmHelper: MlcLlmHelper? = null
+    private val CHANNEL = "com.github.yanai1005.allergy_guard/onnx_ai"
+    private var onnxHelper: ONNXAllergenHelper? = null
     private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     
     companion object {
@@ -18,35 +18,7 @@ class MainActivity : FlutterActivity() {
         private var librariesLoaded = false
         
         init {
-            // Load native libraries early
-            try {
-                Log.d(TAG, "═══════════════════════════════════════════════")
-                Log.d(TAG, "Loading native libraries in MainActivity...")
-                Log.d(TAG, "═══════════════════════════════════════════════")
-                
-                System.loadLibrary("c++_shared")
-                Log.d(TAG, "✓ c++_shared loaded")
-                
-                System.loadLibrary("mlc_native_loader")
-                Log.d(TAG, "✓ mlc_native_loader loaded")
-                
-                System.loadLibrary("tvm4j_runtime_packed")
-                Log.d(TAG, "✓ tvm4j_runtime_packed loaded")
-                
-                // Initialize TVM Base class
-                Class.forName("org.apache.tvm.Base")
-                Log.d(TAG, "✓ TVM Base class initialized")
-                
-                System.loadLibrary("qwen2_q4f16_1")
-                Log.d(TAG, "✓ qwen2_q4f16_1 loaded")
-                
-                librariesLoaded = true
-                Log.d(TAG, "═══════════════════════════════════════════════")
-                Log.d(TAG, "✓✓✓ All libraries loaded successfully ✓✓✓")
-                Log.d(TAG, "═══════════════════════════════════════════════")
-            } catch (e: Throwable) {
-                Log.e(TAG, "✗ Failed to load libraries: ${e.message}", e)
-            }
+            Log.d(TAG, "MainActivity initialized - using ONNX Runtime for AI analysis")
         }
     }
 
@@ -56,10 +28,10 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "initialize" -> {
-                    val modelPath = call.argument<String>("modelPath") ?: "qwen2.5-0.5b-instruct-q4f16_1-MLC"
+                    val modelPath = call.argument<String>("modelPath") ?: "allergen_classifier.onnx"
                     coroutineScope.launch {
                         try {
-                            mlcLlmHelper = MlcLlmHelper(applicationContext, modelPath)
+                            onnxHelper = ONNXAllergenHelper(applicationContext, modelPath)
                             result.success(true)
                         } catch (e: Exception) {
                             result.error("INIT_ERROR", e.message, null)
@@ -69,7 +41,7 @@ class MainActivity : FlutterActivity() {
                 "loadModel" -> {
                     coroutineScope.launch {
                         try {
-                            mlcLlmHelper?.loadModel()
+                            onnxHelper?.loadModel()
                             result.success(true)
                         } catch (e: Exception) {
                             result.error("LOAD_ERROR", e.message, null)
@@ -88,7 +60,7 @@ class MainActivity : FlutterActivity() {
                     
                     coroutineScope.launch {
                         try {
-                            val response = mlcLlmHelper?.generateText(prompt, maxTokens, temperature.toFloat())
+                            val response = onnxHelper?.generateText(prompt, maxTokens, temperature.toFloat())
                             result.success(response)
                         } catch (e: Exception) {
                             result.error("GENERATE_ERROR", e.message, null)
@@ -106,7 +78,7 @@ class MainActivity : FlutterActivity() {
                     
                     coroutineScope.launch {
                         try {
-                            val response = mlcLlmHelper?.generateDishDescription(dishName, language)
+                            val response = onnxHelper?.generateDishDescription(dishName, language)
                             result.success(response)
                         } catch (e: Exception) {
                             result.error("DESCRIPTION_ERROR", e.message, null)
@@ -116,7 +88,7 @@ class MainActivity : FlutterActivity() {
                 "isModelDownloaded" -> {
                     coroutineScope.launch {
                         try {
-                            // Rule-based system is always available
+                            // ONNX models are bundled with the app
                             result.success(true)
                         } catch (e: Exception) {
                             result.error("CHECK_ERROR", e.message, null)
@@ -126,7 +98,7 @@ class MainActivity : FlutterActivity() {
                 "downloadModel" -> {
                     coroutineScope.launch {
                         try {
-                            // No download needed for rule-based system
+                            // ONNX models are bundled, no download needed
                             result.success(true)
                         } catch (e: Exception) {
                             result.error("DOWNLOAD_ERROR", e.message, null)
@@ -136,8 +108,8 @@ class MainActivity : FlutterActivity() {
                 "dispose" -> {
                     coroutineScope.launch {
                         try {
-                            mlcLlmHelper?.cleanup()
-                            mlcLlmHelper = null
+                            onnxHelper?.cleanup()
+                            onnxHelper = null
                             result.success(true)
                         } catch (e: Exception) {
                             result.error("DISPOSE_ERROR", e.message, null)
@@ -154,7 +126,7 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         coroutineScope.cancel()
         coroutineScope.launch {
-            mlcLlmHelper?.cleanup()
+            onnxHelper?.cleanup()
         }
         super.onDestroy()
     }

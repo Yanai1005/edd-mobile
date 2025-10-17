@@ -2,23 +2,23 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/services.dart';
 
-/// ローカルLLMを使用したアレルギー判定サービス
-/// Qwen3モデルとMLC LLMランタイムを使用してオンデバイスで推論を実行
+/// ローカルAIを使用したアレルギー判定サービス
+/// ONNX Runtimeを使用してオンデバイスで推論を実行
 class LocalLlmService {
-  static const platform = MethodChannel('com.github.yanai1005.allergy_guard/mlc_llm');
+  static const platform = MethodChannel('com.github.yanai1005.allergy_guard/onnx_ai');
   
   bool _isInitialized = false;
   bool _isModelLoaded = false;
   
-  /// LLMエンジンの初期化状態
+  /// AIエンジンの初期化状態
   bool get isInitialized => _isInitialized;
   
   /// モデルのロード状態
   bool get isModelLoaded => _isModelLoaded;
   
-  /// MLC LLMエンジンを初期化
+  /// ONNX AIエンジンを初期化
   /// 
-  /// [modelPath] モデルファイルのパス（デフォルトはassets内のQwen3モデル）
+  /// [modelPath] モデルファイルのパス（デフォルトはassets内のONNXモデル）
   /// Returns: 初期化が成功した場合true
   Future<bool> initialize({String? modelPath}) async {
     if (_isInitialized) {
@@ -27,18 +27,18 @@ class LocalLlmService {
     
     try {
       final result = await platform.invokeMethod('initialize', {
-        'modelPath': modelPath ?? 'qwen2.5-0.5b-instruct-q4f16_1-MLC',
+        'modelPath': modelPath ?? 'allergen_classifier.onnx',
       });
       
       _isInitialized = result == true;
       return _isInitialized;
     } on PlatformException catch (e) {
-      print('Failed to initialize MLC LLM: ${e.message}');
+      print('Failed to initialize ONNX AI: ${e.message}');
       print('Error code: ${e.code}');
       print('Error details: ${e.details}');
       return false;
     } catch (e) {
-      print('Unexpected error during MLC LLM initialization: $e');
+      print('Unexpected error during ONNX AI initialization: $e');
       return false;
     }
   }
@@ -48,7 +48,7 @@ class LocalLlmService {
   /// Returns: ロードが成功した場合true
   Future<bool> loadModel() async {
     if (!_isInitialized) {
-      print('MLC LLM is not initialized. Call initialize() first.');
+      print('ONNX AI is not initialized. Call initialize() first.');
       return false;
     }
     
@@ -77,7 +77,7 @@ class LocalLlmService {
   /// [ingredients] 原材料リスト（オプション）
   /// [userAllergies] ユーザーが登録しているアレルギーリスト
   /// Returns: 検出されたアレルギー物質のリスト
-  Future<List<String>> detectAllergensWithLlm({
+  Future<List<String>> detectAllergensWithAI({
     required String dishName,
     String? ingredients,
     required List<String> userAllergies,
@@ -99,7 +99,7 @@ class LocalLlmService {
         userAllergies: userAllergies,
       );
       
-      // LLMに推論を依頼
+      // AI推論を依頼
       final response = await platform.invokeMethod('generate', {
         'prompt': prompt,
         'maxTokens': 200,
@@ -113,7 +113,7 @@ class LocalLlmService {
       // レスポンスをパースしてアレルギー物質を抽出
       return _parseAllergyDetectionResponse(response, userAllergies);
     } on PlatformException catch (e) {
-      print('Failed to detect allergens with LLM: ${e.message}');
+      print('Failed to detect allergens with AI: ${e.message}');
       return [];
     }
   }
@@ -150,7 +150,7 @@ class LocalLlmService {
     return prompt.toString();
   }
   
-  /// LLMのレスポンスをパースしてアレルギー物質を抽出
+  /// AIのレスポンスをパースしてアレルギー物質を抽出
   List<String> _parseAllergyDetectionResponse(
     String response,
     List<String> userAllergies,
@@ -167,13 +167,13 @@ class LocalLlmService {
           final containsAllergen = jsonResponse['contains_allergen'] as bool? ?? false;
           
           if (!containsAllergen) {
-            print('LLM判定: アレルギー物質は含まれていません');
+            print('AI判定: アレルギー物質は含まれていません');
             return [];
           }
           
           // contains_allergenがtrueの場合、全てのユーザーアレルギーを返す
           // （JSONには具体的にどのアレルギーかは書かれていないため）
-          print('LLM判定: アレルギー物質が含まれている可能性があります');
+          print('AI判定: アレルギー物質が含まれている可能性があります');
           return userAllergies;
         } catch (e) {
           print('JSON parsing failed: $e');
@@ -202,7 +202,7 @@ class LocalLlmService {
       
       return detected;
     } catch (e) {
-      print('Error parsing LLM response: $e');
+      print('Error parsing AI response: $e');
       return [];
     }
   }

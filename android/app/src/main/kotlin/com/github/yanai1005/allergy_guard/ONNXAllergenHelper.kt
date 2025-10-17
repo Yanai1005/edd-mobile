@@ -5,11 +5,11 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class MlcLlmHelper(
+class ONNXAllergenHelper(
     private val context: Context,
     private val modelPath: String
 ) {
-    private val TAG = "MlcLlmHelper"
+    private val TAG = "ONNXAllergenHelper"
     private val onnxAnalyzer = ONNXAllergenAnalyzer(context)
     private var isInitialized = false
 

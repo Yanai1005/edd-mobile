@@ -455,10 +455,10 @@ class AllergyService {
     // 料理名パターンから推測
     detected.addAll(detectAllergensFromDishName(translatedText, userAllergies));
 
-    // ローカルLLMを使用する場合
+    // ローカルAIを使用する場合
     if (useLlm && _llmService.isModelLoaded) {
       try {
-        final llmDetected = await _llmService.detectAllergensWithLlm(
+        final llmDetected = await _llmService.detectAllergensWithAI(
           dishName: translatedText,
           ingredients: text,
           userAllergies: userAllergies,
