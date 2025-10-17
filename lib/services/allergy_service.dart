@@ -1,8 +1,20 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/allergy.dart';
+import 'local_llm_service.dart';
+import 'local_llm_service_mock.dart';
 
 class AllergyService {
   static const String _storageKey = 'user_allergies';
+  static const String _useLlmKey = 'use_local_llm';
+  
+  // デバッグモード: trueの場合はモックLLMを使用
+  static const bool _useMock = false; // 実際のMLC LLMを使用
+  
+  late final LocalLlmService _llmService;
+  
+  AllergyService() {
+    _llmService = _useMock ? LocalLlmServiceMock() : LocalLlmService();
+  }
 
   // 主要なアレルギー項目のリスト
   static List<Allergy> getAllergies() {
@@ -288,6 +300,21 @@ class AllergyService {
     return prefs.getStringList(_storageKey) ?? [];
   }
 
+  // ローカルLLM使用設定を保存
+  Future<void> saveUseLlmSetting(bool useLlm) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_useLlmKey, useLlm);
+  }
+
+  // ローカルLLM使用設定を読み込み
+  Future<bool> loadUseLlmSetting() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_useLlmKey) ?? false;
+  }
+
+  // LLMサービスへのアクセス
+  LocalLlmService get llmService => _llmService;
+
   // テキストからアレルギー物質を検出（改良版）
   List<String> detectAllergens(String text, List<String> userAllergies) {
     final detectedAllergens = <String>[];
@@ -411,11 +438,12 @@ class AllergyService {
   }
 
   // テキストと料理名の両方から総合的に判定
-  List<String> detectAllergensComprehensive(
+  Future<List<String>> detectAllergensComprehensive(
     String text,
     String translatedText,
-    List<String> userAllergies,
-  ) {
+    List<String> userAllergies, {
+    bool useLlm = false,
+  }) async {
     final detected = <String>{};
 
     // 元のテキストから検出
@@ -427,6 +455,40 @@ class AllergyService {
     // 料理名パターンから推測
     detected.addAll(detectAllergensFromDishName(translatedText, userAllergies));
 
+    // ローカルAIを使用する場合
+    if (useLlm && _llmService.isModelLoaded) {
+      try {
+        final llmDetected = await _llmService.detectAllergensWithAI(
+          dishName: translatedText,
+          ingredients: text,
+          userAllergies: userAllergies,
+        );
+        detected.addAll(llmDetected);
+      } catch (e) {
+        print('LLM detection failed: $e');
+        // LLMが失敗してもキーワードベースの結果を返す
+      }
+    }
+
     return detected.toList();
+  }
+  
+  // LLMサービスを初期化
+  Future<bool> initializeLlm() async {
+    try {
+      final initialized = await _llmService.initialize();
+      if (initialized) {
+        return await _llmService.loadModel();
+      }
+      return false;
+    } catch (e) {
+      print('Failed to initialize LLM: $e');
+      return false;
+    }
+  }
+  
+  // LLMサービスを解放
+  Future<void> disposeLlm() async {
+    await _llmService.dispose();
   }
 }

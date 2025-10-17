@@ -46,3 +46,5 @@ app.*.map.json
 
 .env.local
 Docs/
+mlc-llm/
+qwen2.5-0.5b-instruct-q4f16_1-MLC/
